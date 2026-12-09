@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gestão Escolar & Particular — Professores, Colaboração, Espaços & BI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+<div class="app-shell">
+  <!-- TOP BAR -->
+  <header class="top-bar">
+    <div class="brand-wrap">
+      <div class="brand-logo">⚡</div>
+      <h1>
+        <span>Gestão Pedagógica & BI</span>
+        <span class="brand-sub">EdTech Workspace</span>
+      </h1>
+    </div>
+    <div id="syncStatus" class="sync-pill">💾 Offline Local</div>
+  </header>
+
+  <main class="content">
+
+    <!-- 1. ABA HOJE -->
+    <section id="tab-hoje" class="tab-pane active">
+      <div id="dailySummaryBanner" class="banner-alert"></div>
+
+      <div class="card" style="padding: 12px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+        <div>
+          <div style="font-size:0.75rem; color:var(--on-surface-variant); font-weight:600;">DATA & FILTRO PROFESSOR</div>
+          <div style="display:flex; gap:8px; align-items:center; margin-top:2px;">
+            <input type="date" id="todayDatePicker" style="border:none; padding:2px 0; font-weight:700; font-size:0.96rem; width:auto;" onchange="syncDateFromToday()" />
+            <select id="todayTeacherFilter" style="padding:4px 8px; font-size:0.8rem; width:auto;" onchange="renderHoje()">
+              <option value="ALL">Todos Profs.</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-tonal btn-sm" onclick="openScheduleOrAdhocModal('ADHOC')">+ Aula Avulsa / Agendada</button>
+      </div>
+
+      <div id="todayLessonsList"></div>
+    </section>
+
+    <!-- 2. ABA AGENDA -->
+    <section id="tab-agenda" class="tab-pane">
+      <div class="card" style="padding:14px;">
+        <div class="sub-tabs" style="margin-bottom:10px;">
+          <button class="sub-tab-btn" id="calModeDayBtn" onclick="setCalendarViewMode('DAY', this)">📅 Dia</button>
+          <button class="sub-tab-btn" id="calModeWeekBtn" onclick="setCalendarViewMode('WEEK', this)">📆 Semana</button>
+          <button class="sub-tab-btn active" id="calModeMonthBtn" onclick="setCalendarViewMode('MONTH', this)">🗓️ Mês</button>
+        </div>
+
+        <div class="cal-toolbar">
+          <div class="cal-nav-group">
+            <button class="btn btn-outline btn-sm" onclick="navigateCalendar(-1)">◀</button>
+            <button class="btn btn-tonal btn-sm" onclick="goCalendarToday()">Hoje</button>
+            <button class="btn btn-outline btn-sm" onclick="navigateCalendar(1)">▶</button>
+          </div>
+          <div id="calPeriodTitle" class="cal-period-label"></div>
+          <button class="btn btn-primary btn-sm" onclick="openScheduleOrAdhocModal('SCHEDULED', null, calendarSelectedDate)">+ Aula</button>
+        </div>
+
+        <div id="calendarViewContainer"></div>
+      </div>
+
+      <div id="calendarSelectedDayDetail"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Grade Semanal Fixa (Individuais)</div>
+            <div class="card-sub">Horários fixos vinculados a aluno, professor e espaço</div>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="openRecurringModal()">+ Horário Fixo</button>
+        </div>
+        <div id="recurringSchedulesList"></div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; margin-bottom:8px;">
+        <div class="section-title" style="margin:0;">Histórico & Aulas Registradas</div>
+        <button class="btn btn-tonal btn-sm" onclick="openScheduleOrAdhocModal('SCHEDULED')">+ Agendar Aula</button>
+      </div>
+
+      <div class="card" style="padding:12px;">
+        <div class="row-2">
+          <select id="histStudentFilter" onchange="renderAgenda()">
+            <option value="ALL">Todos os Alunos</option>
+          </select>
+          <select id="histStatusFilter" onchange="renderAgenda()">
+            <option value="ALL">Todos os Status</option>
+            <option value="SCHEDULED">Agendadas</option>
+            <option value="COMPLETED">Dadas</option>
+            <option value="ABSENT">Faltas</option>
+            <option value="RESCHEDULED">Remarcadas</option>
+            <option value="CANCELED">Canceladas</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="lessonsHistoryList"></div>
+    </section>
+
+    <!-- 3. ABA TURMAS REGULARES -->
+    <section id="tab-turmas" class="tab-pane">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <div>
+          <h2 style="font-size:1.1rem;">Turmas Regulares</h2>
+          <div style="font-size:0.78rem; color:var(--on-surface-variant);">Turmas por professor, colaborador, sala e chamada</div>
+        </div>
+        <button class="btn btn-purple btn-sm" onclick="openRegularClassModal()">+ Nova Turma</button>
+      </div>
+
+      <div class="card" style="padding:12px;">
+        <div class="row-2">
+          <div class="search-input-wrap" style="margin:0;">
+            <input type="search" id="classSearchInput" placeholder="Buscar turma ou matéria..." oninput="renderTurmas()" />
+          </div>
+          <select id="classStatusFilter" onchange="renderTurmas()">
+            <option value="ACTIVE">Turmas Ativas</option>
+            <option value="ARCHIVED">Turmas Encerradas</option>
+            <option value="ALL">Todas as Turmas</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="regularClassesList"></div>
+
+      <div class="section-title">Histórico Geral de Aulas das Turmas</div>
+      <div id="allClassSessionsHistoryList"></div>
+    </section>
+
+    <!-- 4. ABA EQUIPE & ESPAÇOS -->
+    <section id="tab-recursos" class="tab-pane">
+      <div class="sub-tabs">
+        <button class="sub-tab-btn active" id="resSubProfBtn" onclick="switchResourceSubTab('PROF', this)">👨‍🏫 Professores</button>
+        <button class="sub-tab-btn" id="resSubSpaceBtn" onclick="switchResourceSubTab('SPACE', this)">🏢 Espaços / Salas</button>
+      </div>
+
+      <div id="resPaneProf">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div>
+            <h2 style="font-size:1.05rem;">Corpo Docente & Disponibilidade</h2>
+            <div style="font-size:0.76rem; color:var(--on-surface-variant);">Cadastre professores e janelas semanais de atendimento</div>
+          </div>
+          <button class="btn btn-teal btn-sm" onclick="openTeacherModal()">+ Novo Professor</button>
+        </div>
+        <div id="teachersList"></div>
+      </div>
+
+      <div id="resPaneSpace" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div>
+            <h2 style="font-size:1.05rem;">Espaços, Salas & Ambientes</h2>
+            <div style="font-size:0.76rem; color:var(--on-surface-variant);">Controle disponibilidade de salas físicas e virtuais</div>
+          </div>
+          <button class="btn btn-teal btn-sm" onclick="openSpaceModal()">+ Novo Espaço</button>
+        </div>
+        <div id="spacesList"></div>
+      </div>
+    </section>
+
+    <!-- 5. ABA ALUNOS, PACOTES & BI -->
+    <section id="tab-alunos" class="tab-pane">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h2 style="font-size:1.1rem;">Alunos, Pacotes & BI</h2>
+        <button class="btn btn-primary btn-sm" onclick="openStudentModal()">+ Novo Aluno</button>
+      </div>
+      <div id="studentsList"></div>
+    </section>
+
+    <!-- 6. ABA CONTEÚDOS PADRONIZADOS -->
+    <section id="tab-conteudos" class="tab-pane">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <div>
+          <h2 style="font-size:1.1rem;">Conteúdos Padronizados</h2>
+          <div style="font-size:0.78rem; color:var(--on-surface-variant);">Lista buscável por Matéria, Assunto ou Habilidade</div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="openContentModal()">+ Novo Conteúdo</button>
+      </div>
+
+      <div class="card" style="padding:12px;">
+        <div class="search-input-wrap">
+          <input type="search" id="contentSearchInput" placeholder="Buscar assunto, habilidade ou matéria..." oninput="renderConteudos()" />
+        </div>
+        <div class="row-2" style="align-items:center;">
+          <select id="contentSubjectFilter" onchange="renderConteudos()">
+            <option value="ALL">Todas as Matérias</option>
+          </select>
+          <div id="contentResultsCount" style="font-size:0.78rem; color:var(--on-surface-variant); text-align:right; font-weight:600;"></div>
+        </div>
+      </div>
+
+      <div id="contentsList"></div>
+    </section>
+
+    <!-- 7. ABA FINANCEIRO -->
+    <section id="tab-financeiro" class="tab-pane">
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-label">RECEBIDO NO MÊS</div>
+          <div class="kpi-val" style="color:var(--success);" id="kpiReceived">R$ 0,00</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">SALDO A RECEBER</div>
+          <div class="kpi-val" style="color:var(--warning);" id="kpiPending">R$ 0,00</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Faturamento (Últimos 6 Meses)</div>
+        <div id="revenueChart" class="chart-bars"></div>
+      </div>
+
+      <div class="section-title">Planos, Saldos & Renovação</div>
+      <div id="studentBalancesList"></div>
+
+      <div class="section-title">Histórico Financeiro (Pacotes & Aulas Avulsas Pagas)</div>
+      <div id="paymentsHistoryList"></div>
+    </section>
+
+    <!-- 8. ABA RELATÓRIOS -->
+    <section id="tab-relatorios" class="tab-pane">
+      <div class="card no-print">
+        <div class="card-title" style="margin-bottom:10px;">Central de Relatórios</div>
+
+        <div class="form-group">
+          <label>Tipo de Relatório</label>
+          <select id="repTypeSelect" onchange="onReportTypeChange()">
+            <option value="STUDENT_DIDACTIC">🎓 Por Aluno (Didático & Acompanhamento)</option>
+            <option value="TEACHER">👨‍🏫 Por Professor (Titular, Colaboração & Repasses)</option>
+            <option value="SUBJECT">📚 Por Disciplina (Conteúdos, Aulas & Domínio)</option>
+            <option value="FINANCIAL">💰 Financeiro Consolidado (Receitas & Pendências)</option>
+            <option value="OCCUPANCY">🏢 Ocupação e Vacância (Espaços & Professores)</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="repEntityFilterBox">
+          <label id="repEntityFilterLabel">Selecione o Aluno</label>
+          <select id="repEntitySelect" onchange="generateReportPreview()"></select>
+        </div>
+
+        <div class="row-2">
+          <div class="form-group">
+            <label>Data Inicial</label>
+            <input type="date" id="repStartDate" onchange="generateReportPreview()" />
+          </div>
+          <div class="form-group">
+            <label>Data Final</label>
+            <input type="date" id="repEndDate" onchange="generateReportPreview()" />
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button class="btn btn-whatsapp" style="flex:1;" onclick="sendReportWhatsApp()">📲 Enviar WhatsApp</button>
+          <button class="btn btn-primary" style="flex:1;" onclick="window.print()">🖨️ Imprimir / PDF</button>
+        </div>
+      </div>
+
+      <div id="reportPreviewArea" class="card"></div>
+    </section>
+
+    <!-- 9. ABA AJUSTES & BACKUP -->
+    <section id="tab-ajustes" class="tab-pane">
+      <div class="card">
+        <div class="card-title" style="margin-bottom:10px;">Dados da Escola / Coordenador & Pix</div>
+        <div class="form-group">
+          <label>Nome da Instituição / Professor Titular</label>
+          <input type="text" id="cfgProfName" />
+        </div>
+        <div class="row-2">
+          <div class="form-group">
+            <label>Chave Pix</label>
+            <input type="text" id="cfgPixKey" />
+          </div>
+          <div class="form-group">
+            <label>Cidade (sem acentos)</label>
+            <input type="text" id="cfgCity" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Modelo de Mensagem de Cobrança (WhatsApp)</label>
+          <textarea id="cfgBillingTpl" rows="4"></textarea>
+          <small style="color:var(--on-surface-variant); font-size:0.74rem;">Variáveis: {responsavel}, {aluno}, {valor}, {periodo}, {pix}</small>
+        </div>
+        <button class="btn btn-primary btn-block" onclick="saveSettings()">Salvar Configurações</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">☁️ Backup Automático no Google Drive</div>
+        <div class="card-sub" style="margin-bottom:8px;">Salva <code>professor_particular_backup.json</code> 3s após cada alteração</div>
+        <div class="form-group">
+          <label>Google OAuth Client ID</label>
+          <input type="text" id="cfgGoogleClientId" placeholder="123456789-abc.apps.googleusercontent.com" />
+        </div>
+        <div id="driveStatusText" style="font-size:0.8rem; color:var(--on-surface-variant); margin-bottom:10px;">Status: Não conectado.</div>
+        <div class="btn-group">
+          <button class="btn btn-primary btn-sm" onclick="connectGoogleDrive()">🔗 Conectar Drive</button>
+          <button class="btn btn-tonal btn-sm" onclick="syncToGoogleDrive(true)">⬆️ Forçar Backup</button>
+          <button class="btn btn-outline btn-sm" onclick="restoreFromGoogleDrive()">⬇️ Restaurar</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📁 Sincronização Automática em Pasta Local</div>
+        <div class="card-sub" style="margin-bottom:8px;">Vincule um arquivo dentro da pasta do Google Drive Desktop ou Downloads.</div>
+        <div id="localFileStatus" style="font-size:0.8rem; color:var(--on-surface-variant); margin-bottom:8px;">Nenhum arquivo vinculado.</div>
+        <button class="btn btn-tonal btn-block btn-sm" onclick="linkLocalAutoBackupFile()">📌 Vincular Arquivo .JSON Automático</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="margin-bottom:8px;">💾 Backup Manual (.JSON)</div>
+        <div class="btn-group">
+          <button class="btn btn-outline" style="flex:1;" onclick="exportManualJson()">⬇️ Baixar Backup</button>
+          <label class="btn btn-outline" style="flex:1; cursor:pointer;">
+            ⬆️ Restaurar Arquivo
+            <input type="file" accept=".json" style="display:none;" onchange="importManualJson(event)" />
+          </label>
+        </div>
+        <button class="btn btn-danger btn-sm btn-block" style="margin-top:12px;" onclick="resetDemoData()">Resetar Dados de Exemplo</button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="bottom-nav no-print">
+    <button class="nav-item active" onclick="switchTab('hoje', this)"><span class="nav-icon">📅</span>Hoje</button>
+    <button class="nav-item" onclick="switchTab('agenda', this)"><span class="nav-icon">🗓️</span>Agenda</button>
+    <button class="nav-item" onclick="switchTab('turmas', this)"><span class="nav-icon">🏫</span>Turmas</button>
+    <button class="nav-item" onclick="switchTab('recursos', this)"><span class="nav-icon">👨‍🏫</span>Equipe/Salas</button>
+    <button class="nav-item" onclick="switchTab('alunos', this)"><span class="nav-icon">🎓</span>Alunos</button>
+    <button class="nav-item" onclick="switchTab('conteudos', this)"><span class="nav-icon">📚</span>Conteúdos</button>
+    <button class="nav-item" onclick="switchTab('financeiro', this)"><span class="nav-icon">💰</span>Financeiro</button>
+    <button class="nav-item" onclick="switchTab('relatorios', this)"><span class="nav-icon">📄</span>Relatórios</button>
+    <button class="nav-item" onclick="switchTab('ajustes', this)"><span class="nav-icon">⚙️</span>Ajustes</button>
+  </nav>
+</div>
+
+<!-- =====================================================================
+     MODAL: NOVO / EDITAR PROFESSOR & DISPONIBILIDADE SEMANAL
+====================================================================== -->
+<div id="teacherModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="teacherModalTitle">Cadastro de Professor</span>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('teacherModal')">✕</button>
+    </div>
+    <input type="hidden" id="tchId" />
+    <div class="form-group"><label>Nome do Professor *</label><input type="text" id="tchName" placeholder="Ex: Prof. Ricardo Mendes" /></div>
+    <div class="row-2">
+      <div class="form-group"><label>Disciplinas / Especialidades *</label><input type="text" id="tchSubjects" placeholder="Matemática, Física" /></div>
+      <div class="form-group"><label>Valor Hora-Aula Titular (R$)</label><input type="number" id="tchHourlyRate" step="0.01" value="65" /></div>
+    </div>
+    <div class="row-2">
+      <div class="form-group"><label>WhatsApp / Telefone</label><input type="tel" id="tchPhone" placeholder="41999998888" /></div>
+      <div class="form-group">
+        <label>Status</label>
+        <select id="tchStatus">
+          <option value="ACTIVE">🟢 Ativo</option>
+          <option value="INACTIVE">⏸️ Inativo</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>🕒 Disponibilidade Semanal do Professor</label>
+      <div class="row-3" style="margin-bottom:6px;">
+        <select id="tchAvailDay">
+          <option value="1">Segunda</option>
+          <option value="2">Terça</option>
+          <option value="3">Quarta</option>
+          <option value="4">Quinta</option>
+          <option value="5">Sexta</option>
+          <option value="6">Sábado</option>
+          <option value="0">Domingo</option>
+        </select>
+        <input type="time" id="tchAvailStart" value="08:00" />
+        <input type="time" id="tchAvailEnd" value="18:00" />
+      </div>
+      <button type="button" class="btn btn-teal-tonal btn-sm btn-block" onclick="addTempAvailability('TEACHER')">+ Adicionar Faixa de Horário</button>
+      <div id="tchAvailList" style="margin-top:8px;"></div>
+    </div>
+
+    <button class="btn btn-teal btn-block" onclick="saveTeacher()">Salvar Professor</button>
+  </div>
+</div>
+
+<!-- =====================================================================
+     MODAL: NOVO / EDITAR ESPAÇO / SALA & DISPONIBILIDADE SEMANAL
+====================================================================== -->
+<div id="spaceModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="spaceModalTitle">Cadastro de Espaço / Sala</span>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('spaceModal')">✕</button>
+    </div>
+    <input type="hidden" id="spcId" />
+    <div class="form-group"><label>Nome do Espaço / Sala *</label><input type="text" id="spcName" placeholder="Ex: Sala 01 (Presencial)" /></div>
+    <div class="row-2">
+      <div class="form-group">
+        <label>Tipo de Ambiente</label>
+        <select id="spcType">
+          <option value="PRESENCIAL">🏢 Presencial (Sala Física)</option>
+          <option value="ONLINE">💻 Virtual (Online / Meet)</option>
+          <option value="DOMICILIO">🏠 Atendimento Externo / Domicílio</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Capacidade (Alunos)</label><input type="number" id="spcCapacity" value="6" min="1" /></div>
+    </div>
+
+    <div class="form-group">
+      <label>🕒 Disponibilidade Semanal do Espaço</label>
+      <div class="row-3" style="margin-bottom:6px;">
+        <select id="spcAvailDay">
+          <option value="1">Segunda</option>
+          <option value="2">Terça</option>
+          <option value="3">Quarta</option>
+          <option value="4">Quinta</option>
+          <option value="5">Sexta</option>
+          <option value="6">Sábado</option>
+          <option value="0">Domingo</option>
+        </select>
+        <input type="time" id="spcAvailStart" value="08:00" />
+        <input type="time" id="spcAvailEnd" value="20:00" />
+      </div>
+      <button type="button" class="btn btn-teal-tonal btn-sm btn-block" onclick="addTempAvailability('SPACE')">+ Adicionar Faixa de Horário</button>
+      <div id="spcAvailList" style="margin-top:8px;"></div>
+    </div>
+
+    <button class="btn btn-teal btn-block" onclick="saveSpace()">Salvar Espaço</button>
+  </div>
+</div>
+
+<!-- =====================================================================
+     MODAL: CRIAR / EDITAR TURMA REGULAR & MATRICULAR ALUNOS
+====================================================================== -->
+<div id="regularClassModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="regularClassModalTitle">Nova Turma Regular</span>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('regularClassModal')">✕</button>
+    </div>
+    <input type="hidden" id="rcId" />
+
+    <div class="form-group">
+      <label>Nome da Turma *</label>
+      <input type="text" id="rcName" placeholder="Ex: Reforço Matemática 8º Ano - Turma A" />
+    </div>
+
+    <div class="row-2">
+      <div class="form-group">
+        <label>Matéria / Disciplina *</label>
+        <input type="text" id="rcSubject" placeholder="Ex: Matemática" />
+      </div>
+      <div class="form-group">
+        <label>Status da Turma</label>
+        <select id="rcStatus">
+          <option value="ACTIVE">🟢 Ativa</option>
+          <option value="ARCHIVED">📦 Encerrada / Arquivada</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row-2">
+      <div class="form-group">
+        <label>Professor Titular</label>
+        <select id="rcTeacherId" onchange="checkClassAvailabilityWarning()"></select>
+      </div>
+      <div class="form-group">
+        <label>Espaço / Sala</label>
+        <select id="rcSpaceId" onchange="checkClassAvailabilityWarning()"></select>
+      </div>
+    </div>
+
+    <!-- COLABORAÇÃO NA TURMA -->
+    <div class="collab-box">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.84rem; font-weight:700; color:var(--amber); margin:0;">
+        <input type="checkbox" id="rcHasCollab" onchange="toggleCollabBox('rc')" />
+        <span>🤝 Turma com Professor Colaborador</span>
+      </label>
+      <div id="rcCollabFields" style="display:none; margin-top:10px;">
+        <div class="form-group" style="margin-bottom:8px;">
+          <label>Professor Colaborador</label>
+          <select id="rcCollabTeacherId" onchange="checkClassAvailabilityWarning()"></select>
+        </div>
+        <div class="row-2">
+          <div class="form-group" style="margin:0;">
+            <label>Regra de Pagamento</label>
+            <select id="rcCollabPayType">
+              <option value="FIXED">Valor Fixo por Aula (R$)</option>
+              <option value="PERCENT">Percentual (% sobre base)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>Valor (R$ ou %)</label>
+            <input type="number" id="rcCollabPayValue" step="0.01" value="40" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row-2">
+      <div class="form-group">
+        <label>Dia da Semana Fixo</label>
+        <select id="rcDayOfWeek" onchange="checkClassAvailabilityWarning()">
+          <option value="1">Segunda-feira</option>
+          <option value="2">Terça-feira</option>
+          <option value="3">Quarta-feira</option>
+          <option value="4">Quinta-feira</option>
+          <option value="5">Sexta-feira</option>
+          <option value="6">Sábado</option>
+          <option value="0">Domingo</option>
+          <option value="-1">Sem dia fixo (sob demanda)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Horário</label>
+        <input type="time" id="rcTime" value="15:00" onchange="checkClassAvailabilityWarning()" />
+      </div>
+    </div>
+
+    <div id="rcAvailWarningBox" class="conflict-alert" style="display:none;"></div>
+
+    <div class="form-group">
+      <label>Data de Início</label>
+      <input type="date" id="rcStartDate" />
+    </div>
+
+    <div class="form-group">
+      <label>👨‍🎓 Alunos Matriculados nesta Turma (<span id="rcSelectedStudentsCount">0</span>)</label>
+      <div class="search-input-wrap" style="margin-bottom:6px;">
+        <input type="search" id="rcStudentSearchInput" placeholder="Buscar aluno para incluir na turma..." oninput="renderClassStudentsSelector()" />
+      </div>
+      <div id="rcStudentsSelector" style="max-height:150px; overflow-y:auto; border:1px solid #c4c7cf; border-radius:10px; padding:6px 8px; background:#fafcff;"></div>
+    </div>
+
+    <button class="btn btn-purple btn-block" onclick="saveRegularClass()">Salvar Turma Regular</button>
+  </div>
+</div>
+
+<!-- =====================================================================
+     MODAL: REGISTRAR / EDITAR AULA DA TURMA REGULAR
+====================================================================== -->
+<div id="classSessionModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="classSessionModalTitle">Aula da Turma Regular</span>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('classSessionModal')">✕</button>
+    </div>
+    <input type="hidden" id="csId" />
+    <input type="hidden" id="csClassId" />
+
+    <div class="row-2">
+      <div class="form-group"><label>Data da Aula</label><input type="date" id="csDate" /></div>
+      <div class="form-group"><label>Horário</label><input type="time" id="csTime" /></div>
+    </div>
+
+    <div class="row-2">
+      <div class="form-group"><label>Professor Titular</label><select id="csTeacherId"></select></div>
+      <div class="form-group"><label>Espaço / Sala</label><select id="csSpaceId"></select></div>
+    </div>
+
+    <!-- COLABORAÇÃO NA SESSÃO DE TURMA -->
+    <div class="collab-box">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.84rem; font-weight:700; color:var(--amber); margin:0;">
+        <input type="checkbox" id="csHasCollab" onchange="toggleCollabBox('cs')" />
+        <span>🤝 Aula em Colaboração (2º Professor)</span>
+      </label>
+      <div id="csCollabFields" style="display:none; margin-top:10px;">
+        <div class="form-group" style="margin-bottom:8px;">
+          <label>Professor Colaborador</label>
+          <select id="csCollabTeacherId"></select>
+        </div>
+        <div class="row-2">
+          <div class="form-group" style="margin:0;">
+            <label>Regra de Pagamento</label>
+            <select id="csCollabPayType" onchange="updateCollabPreview('cs')">
+              <option value="FIXED">Valor Fixo (R$)</option>
+              <option value="PERCENT">Percentual (% base)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>Valor (R$ ou %)</label>
+            <input type="number" id="csCollabPayValue" step="0.01" value="40" oninput="updateCollabPreview('cs')" />
+          </div>
+        </div>
+        <div id="csCollabCalcPreview" style="font-size:0.78rem; font-weight:700; color:var(--amber); margin-top:6px;"></div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Status do Encontro</label>
+      <select id="csStatus">
+        <option value="COMPLETED">✅ Aula Dada (Concluída)</option>
+        <option value="SCHEDULED">📅 Agendada</option>
+        <option value="CANCELED">🚫 Cancelada</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>📚 Conteúdos Padronizados Trabalhados na Turma</label>
+      <div class="search-input-wrap" style="margin-bottom:6px;">
+        <input type="search" id="csContentSearchInput" placeholder="Buscar matéria, assunto ou habilidade..." oninput="renderClassSessionContentSelector()" />
+      </div>
+      <div id="csStandardContentsSelector" style="max-height:130px; overflow-y:auto; border:1px solid #c4c7cf; border-radius:10px; padding:6px 8px; background:#fafcff;"></div>
+    </div>
+
+    <div class="form-group">
+      <label>Resumo / Atividade da Turma</label>
+      <textarea id="csContent" rows="2" placeholder="Ex: Dinâmica em grupo + lista de revisão"></textarea>
+    </div>
+
+    <div class="form-group">
+      <label>📋 Lista de Chamada da Turma (Marque os Presentes)</label>
+      <div id="csAttendanceList" style="border:1px solid #c4c7cf; border-radius:10px; padding:8px; background:#fafcff;"></div>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn btn-purple" style="flex:2;" onclick="saveClassSession()">Salvar Aula da Turma</button>
+      <button id="btnDeleteClassSession" class="btn btn-danger" style="flex:1;" onclick="deleteClassSession()">Excluir</button>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     MODAL: HISTÓRICO DETALHADO DE UMA TURMA REGULAR
+====================================================================== -->
+<div id="classHistoryModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="classHistoryModalTitle">Histórico da Turma</span>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('classHistoryModal')">✕</button>
+    </div>
+    <div id="classHistoryModalBody"></div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     MODAL: DASHBOARD DO ALUNO
+====================================================================== -->
+<div id="studentDashboardModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="dashModalTitle">Dashboard do Aluno</span>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('studentDashboardModal')">✕</button>
+    </div>
+    <input type="hidden" id="dashStudentId" />
+
+    <div class="sub-tabs">
+      <button class="sub-tab-btn active" id="subBtnBi" onclick="switchDashSubTab('bi', this)">🕸️ BI & Gráficos</button>
+      <button class="sub-tab-btn" id="subBtnEval" onclick="switchDashSubTab('eval', this)">🎯 Nível Conteúdos</button>
+      <button class="sub-tab-btn" id="subBtnHist" onclick="switchDashSubTab('hist', this)">📜 Pacotes, Turmas & Aulas</button>
+    </div>
+
+    <div id="dashPaneBi">
+      <div class="kpi-grid" id="dashKpiGrid"></div>
+
+      <div class="card" style="padding:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <strong style="font-size:0.84rem;">Configurar Assuntos no BI</strong>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-outline btn-sm" onclick="toggleAllBiSubjects(true)">Todos</button>
+            <button class="btn btn-outline btn-sm" onclick="toggleAllBiSubjects(false)">Limpar</button>
+          </div>
+        </div>
+        <div class="search-input-wrap" style="margin-bottom:6px;">
+          <input type="search" id="biSubjectSearchInput" placeholder="Filtrar assuntos para o gráfico..." oninput="renderBiSubjectChips()" />
+        </div>
+        <div id="biSubjectChips" class="bi-chip-list"></div>
+
+        <div class="row-2" style="margin-top:8px;">
+          <div class="form-group" style="margin:0;">
+            <label>Modo de Visualização</label>
+            <select id="biChartMode" onchange="renderStudentBiCharts()">
+              <option value="BOTH">Aranha + Barras</option>
+              <option value="RADAR">Apenas Diagrama de Aranha</option>
+              <option value="BAR">Apenas Gráfico de Barras</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>Meta de Nível (Linha Ref.)</label>
+            <select id="biTargetLevel" onchange="renderStudentBiCharts()">
+              <option value="3">Nível 3 (Em Desenv.)</option>
+              <option value="4" selected>Nível 4 (Proficiente)</option>
+              <option value="5">Nível 5 (Dominado)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="radarChartContainer" class="canvas-wrap">
+        <div style="font-weight:700; font-size:0.86rem; color:var(--primary); margin-bottom:6px;">🕸️ Diagrama de Aranha — Domínio por Assunto (Escala 0 a 5)</div>
+        <canvas id="studentRadarCanvas" width="380" height="320"></canvas>
+        <div style="font-size:0.72rem; color:var(--on-surface-variant); margin-top:4px;">
+          <span style="color:#1a73e8; font-weight:700;">■ Nível Atual</span> &nbsp;|&nbsp; <span style="color:#146c2e; font-weight:700;">-- Meta Esperada</span>
+        </div>
+      </div>
+
+      <div id="barChartContainer" class="canvas-wrap">
+        <div style="font-weight:700; font-size:0.86rem; color:var(--primary); margin-bottom:6px;">📊 Gráfico de Barras — Avaliação por Assunto</div>
+        <canvas id="studentBarCanvas" width="380" height="250"></canvas>
+      </div>
+    </div>
+
+    <div id="dashPaneEval" style="display:none;">
+      <div class="search-input-wrap">
+        <input type="search" id="dashEvalSearchInput" placeholder="Buscar assunto ou habilidade para avaliar..." oninput="renderDashEvaluationsList()" />
+      </div>
+      <div id="dashContentEvaluationsList"></div>
+    </div>
+
+    <div id="dashPaneHist" style="display:none;">
+      <div class="section-title" style="margin-top:0;">Turmas Regulares Matriculadas</div>
+      <div id="dashStudentClassesList"></div>
+
+      <div class="section-title">Histórico de Pacotes & Planos</div>
+      <div id="dashPackagesHistoryList"></div>
+
+      <div class="section-title">Histórico Financeiro do Aluno</div>
+      <div id="dashPaymentsHistoryList"></div>
+
+      <div class="section-title">Histórico Completo de Aulas</div>
+      <div id="dashLessonsHistoryList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: NOVO / EDITAR CONTEÚDO PADRONIZADO -->
+<div id="contentModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="contentModalTitle">Novo Conteúdo Padronizado</span>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('contentModal')">✕</button>
+    </div>
+    <input type="hidden" id="cntId" />
+    <div class="form-group">
+      <label>Matéria / Disciplina *</label>
+      <input type="text" id="cntSubject" placeholder="Ex: Matemática, Física, Inglês" />
+    </div>
+    <div class="form-group">
+      <label>Assunto (Tópico para BI) *</label>
+      <input type="text" id="cntTopic" placeholder="Ex: Equações de 1º Grau, Frações, Simple Past" />
+    </div>
+    <div class="form-group">
+      <label>Habilidade / Competência *</label>
+      <textarea id="cntSkill" rows="3" placeholder="Ex: Interpretar e resolver problemas envolvendo equações polinomiais do 1º grau."></textarea>
+    </div>
+    <button class="btn btn-primary btn-block" onclick="saveStandardContent()">Salvar Conteúdo</button>
+  </div>
+</div>
+
+<!-- =====================================================================
+     MODAL: EDITAR / REGISTRAR AULA INDIVIDUAL (COM COLABORAÇÃO & PAGAMENTO % OU FIXO)
+====================================================================== -->
+<div id="lessonModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="lessonModalTitle">Editar / Registrar Aula</span>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('lessonModal')">✕</button>
+    </div>
+    <input type="hidden" id="editLessonId" />
+    <input type="hidden" id="editLessonStudentId" />
+    <input type="hidden" id="editLessonScheduleId" />
+    <input type="hidden" id="editLessonPackageId" />
+
+    <div class="row-2">
+      <div class="form-group"><label>Data da Aula</label><input type="date" id="editLessonDate" onchange="checkLessonAvailabilityWarning()" /></div>
+      <div class="form-group"><label>Horário</label><input type="time" id="editLessonTime" onchange="checkLessonAvailabilityWarning()" /></div>
+    </div>
+
+    <div class="row-2">
+      <div class="form-group"><label>Professor Titular</label><select id="editLessonTeacherId" onchange="checkLessonAvailabilityWarning()"></select></div>
+      <div class="form-group"><label>Espaço / Sala</label><select id="editLessonSpaceId" onchange="checkLessonAvailabilityWarning()"></select></div>
+    </div>
+
+    <!-- BLOCO DE COLABORAÇÃO ENTRE PROFESSORES -->
+    <div class="collab-box">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.84rem; font-weight:700; color:var(--amber); margin:0;">
+        <input type="checkbox" id="editLessonHasCollab" onchange="toggleCollabBox('editLesson')" />
+        <span>🤝 Aula em Colaboração com Outro Professor</span>
+      </label>
+      <div id="editLessonCollabFields" style="display:none; margin-top:10px;">
+        <div class="form-group" style="margin-bottom:8px;">
+          <label>Professor Colaborador</label>
+          <select id="editLessonCollabTeacherId" onchange="checkLessonAvailabilityWarning()"></select>
+        </div>
+        <div class="row-2">
+          <div class="form-group" style="margin:0;">
+            <label>Pagamento Colaborador</label>
+            <select id="editLessonCollabPayType" onchange="updateCollabPreview('editLesson')">
+              <option value="PERCENT">% da Aula Avulsa</option>
+              <option value="FIXED">Valor Fixo (R$)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label id="editLessonCollabValLabel">Percentual (%) ou Valor (R$)</label>
+            <input type="number" id="editLessonCollabPayValue" step="0.01" value="50" oninput="updateCollabPreview('editLesson')" />
+          </div>
+        </div>
+        <div id="editLessonCollabCalcPreview" style="font-size:0.78rem; font-weight:700; color:var(--amber); margin-top:6px;"></div>
+      </div>
+    </div>
+
+    <div id="lessonAvailWarningBox" class="conflict-alert" style="display:none;"></div>
+
+    <div class="row-2">
+      <div class="form-group">
+        <label>Status da Aula</label>
+        <select id="editLessonStatus" onchange="toggleRescheduleFields()">
+          <option value="COMPLETED">✅ Dada (Concluída)</option>
+          <option value="SCHEDULED">📅 Agendada</option>
+          <option value="ABSENT">❌ Falta do Aluno</option>
+          <option value="RESCHEDULED">🔄 Remarcada</option>
+          <option value="CANCELED">🚫 Cancelada</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Tipo de Agendamento</label>
+        <select id="editLessonBookingType">
+          <option value="FIXED">Fixo (Grade)</option>
+          <option value="SCHEDULED">Agendado (Pacote)</option>
+          <option value="ADHOC">Avulso</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="rescheduleBox" class="row-2" style="display:none; background:#fff7e6; padding:10px; border-radius:10px; margin-bottom:12px;">
+      <div class="form-group" style="margin:0;"><label>Nova Data</label><input type="date" id="rescheduleNewDate" /></div>
+      <div class="form-group" style="margin:0;"><label>Novo Horário</label><input type="time" id="rescheduleNewTime" value="15:00" /></div>
+    </div>
+
+    <div class="form-group">
+      <label>📚 Conteúdos Padronizados Trabalhados</label>
+      <div class="search-input-wrap" style="margin-bottom:6px;">
+        <input type="search" id="lessonContentSearchInput" placeholder="Buscar matéria, assunto ou habilidade..." oninput="renderLessonContentSelector()" />
+      </div>
+      <div id="lessonStandardContentsSelector" style="max-height:140px; overflow-y:auto; border:1px solid #c4c7cf; border-radius:10px; padding:6px 8px; background:#fafcff;"></div>
+    </div>
+
+    <div class="form-group">
+      <label>Detalhamento / Conteúdo Complementar</label>
+      <textarea id="editLessonContent" rows="2" placeholder="Ex: Lista de exercícios págs. 12 a 15"></textarea>
+    </div>
+
+    <div class="form-group">
+      <label>Observação para os Pais</label>
+      <textarea id="editLessonNotes" rows="2" placeholder="Ex: Ótima participação hoje."></textarea>
+    </div>
+
+    <div class="row-2">
+      <div class="form-group"><label>Valor Aula Avulsa / Base (R$)</label><input type="number" id="editLessonPrice" step="0.01" oninput="updateCollabPreview('editLesson')" /></div>
+      <div class="form-group">
+        <label>Situação Financeira</label>
+        <select id="editLessonPaid">
+          <option value="false">Em Aberto / Pacote</option>
+          <option value="true">✅ Pago</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn btn-primary" style="flex:2;" onclick="saveLessonRecord()">Salvar Alterações</button>
+      <button id="btnDeleteLessonModal" class="btn btn-danger" style="flex:1;" onclick="deleteLessonFromModal()">Excluir</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: EDITAR PAGAMENTO -->
+<div id="paymentEditModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span>Editar Pagamento</span>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('paymentEditModal')">✕</button>
+    </div>
+    <input type="hidden" id="editPayId" />
+    <div class="form-group"><label>Aluno</label><select id="editPayStudentId"></select></div>
+    <div class="row-2">
+      <div class="form-group"><label>Valor Recebido (R$)</label><input type="number" id="editPayAmount" step="0.01" /></div>
+      <div class="form-group"><label>Data do Pagamento</label><input type="date" id="editPayDate" /></div>
+    </div>
+    <div class="form-group"><label>Referência / Descrição</label><input type="text" id="editPayPeriod" /></div>
+    <div class="btn-group">
+      <button class="btn btn-primary" style="flex:2;" onclick="savePaymentEdit()">Salvar Pagamento</button>
+      <button class="btn btn-danger" style="flex:1;" onclick="deletePaymentEdit()">Excluir</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: RENOVAR PLANO / PACOTE DO ALUNO -->
+<div id="renewModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="renewModalTitle">Renovar Plano / Pacote</span>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('renewModal')">✕</button>
+    </div>
+    <input type="hidden" id="renStudentId" />
+    <div class="row-2">
+      <div class="form-group">
+        <label>Tipo de Plano</label>
+        <select id="renBillingType" onchange="toggleRenewFields()">
+          <option value="PACKAGE">Pacote de Aulas</option>
+          <option value="MONTHLY">Mensalidade Fixa</option>
+          <option value="PER_LESSON">Por Aula Avulsa</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Modo de Agendamento</label>
+        <select id="renScheduleMode">
+          <option value="FIXED">Fixo (Grade a partir do início)</option>
+          <option value="SCHEDULED">Agendado (Data a data)</option>
+          <option value="ADHOC">Avulso</option>
+        </select>
+      </div>
+    </div>
+    <div class="row-2">
+      <div class="form-group"><label>Data de Início do Ciclo</label><input type="date" id="renStartDate" /></div>
+      <div class="form-group" id="renTotalLessonsBox"><label>Qtd. Aulas do Pacote</label><input type="number" id="renTotalLessons" value="8" min="1" /></div>
+    </div>
+    <div class="row-2">
+      <div class="form-group"><label>Valor do Ciclo (R$)</label><input type="number" id="renPrice" step="0.01" /></div>
+      <div class="form-group">
+        <label>Pagamento na Renovação?</label>
+        <select id="renMarkPaid">
+          <option value="true">✅ Sim, já foi pago hoje</option>
+          <option value="false">⏳ Não, deixar em aberto</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-success btn-block" onclick="confirmRenewal()">Confirmar Renovação</button>
+  </div>
+</div>
+
+<!-- MODAL: NOVO / EDITAR ALUNO -->
+<div id="studentModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="studentModalTitle">Cadastro de Aluno</span>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('studentModal')">✕</button>
+    </div>
+    <input type="hidden" id="stuId" />
+    <div class="form-group"><label>Nome do Aluno *</label><input type="text" id="stuName" /></div>
+    <div class="row-2">
+      <div class="form-group"><label>Responsável *</label><input type="text" id="stuGuardian" /></div>
+      <div class="form-group"><label>WhatsApp (com DDD)</label><input type="tel" id="stuPhone" placeholder="41999998888" /></div>
+    </div>
+    <div class="row-2">
+      <div class="form-group"><label>Matérias</label><input type="text" id="stuSubjects" placeholder="Matemática, Física" /></div>
+      <div class="form-group"><label>Série / Ano</label><input type="text" id="stuGrade" placeholder="8º Ano EF" /></div>
+    </div>
+    <div class="row-2">
+      <div class="form-group"><label>Professor Padrão</label><select id="stuDefaultTeacherId"></select></div>
+      <div class="form-group"><label>Espaço / Sala Padrão</label><select id="stuDefaultSpaceId"></select></div>
+    </div>
+
+    <div id="newStudentInitialPlanBox">
+      <div class="row-2">
+        <div class="form-group">
+          <label>Plano Inicial</label>
+          <select id="stuBillingType" onchange="togglePackageField()">
+            <option value="PACKAGE">Pacote de Aulas</option>
+            <option value="MONTHLY">Mensalidade Fixa</option>
+            <option value="PER_LESSON">Por Aula Avulsa</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Agendamento</label>
+          <select id="stuScheduleMode">
+            <option value="FIXED">Fixo (Semanal)</option>
+            <option value="SCHEDULED">Agendado (Marcador)</option>
+            <option value="ADHOC">Avulso</option>
+          </select>
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="form-group"><label>Data Início Pacote/Plano</label><input type="date" id="stuStartDate" /></div>
+        <div class="form-group"><label id="stuPriceLabel">Valor (R$)</label><input type="number" id="stuPrice" step="0.01" value="600" /></div>
+      </div>
+      <div id="stuPackageBox" class="form-group">
+        <label>Quantidade de Aulas no Pacote</label>
+        <input type="number" id="stuPackageSize" value="8" />
+      </div>
+    </div>
+    <button class="btn btn-primary btn-block" onclick="saveStudent()">Salvar Aluno</button>
+  </div>
+</div>
+
+<!-- MODAL: HORÁRIO SEMANAL FIXO -->
+<div id="scheduleModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span>Novo Horário Semanal Fixo</span>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('scheduleModal')">✕</button>
+    </div>
+    <div class="form-group"><label>Aluno</label><select id="schStudentId"></select></div>
+    <div class="row-2">
+      <div class="form-group"><label>Professor Titular</label><select id="schTeacherId"></select></div>
+      <div class="form-group"><label>Espaço / Sala</label><select id="schSpaceId"></select></div>
+    </div>
+    <div class="row-2">
+      <div class="form-group">
+        <label>Dia da Semana</label>
+        <select id="schDay">
+          <option value="1">Segunda-feira</option>
+          <option value="2">Terça-feira</option>
+          <option value="3">Quarta-feira</option>
+          <option value="4">Quinta-feira</option>
+          <option value="5">Sexta-feira</option>
+          <option value="6">Sábado</option>
+          <option value="0">Domingo</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Horário</label><input type="time" id="schTime" value="14:00" /></div>
+    </div>
+    <button class="btn btn-primary btn-block" onclick="saveRecurringSchedule()">Adicionar à Grade</button>
+  </div>
+</div>
+
+<!-- =====================================================================
+     MODAL: AGENDAR AULA INDIVIDUAL (COM COLABORAÇÃO & PAGAMENTO % OU FIXO)
+====================================================================== -->
+<div id="avulsaModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span>Agendar Aula Individual</span>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('avulsaModal')">✕</button>
+    </div>
+    <div class="form-group"><label>Aluno</label><select id="avStudentId" onchange="onAvStudentChange()"></select></div>
+    <div class="row-2">
+      <div class="form-group"><label>Professor Titular</label><select id="avTeacherId" onchange="checkAvAvailabilityWarning()"></select></div>
+      <div class="form-group"><label>Espaço / Sala</label><select id="avSpaceId" onchange="checkAvAvailabilityWarning()"></select></div>
+    </div>
+
+    <div class="row-2">
+      <div class="form-group">
+        <label>Modalidade</label>
+        <select id="avBookingType" onchange="onAvStudentChange()">
+          <option value="SCHEDULED">Agendada (Desconta do Pacote)</option>
+          <option value="ADHOC">Avulsa (Aula Extra / Independente)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Valor Aula Avulsa / Base (R$)</label>
+        <input type="number" id="avPrice" step="0.01" value="95" oninput="updateCollabPreview('av')" />
+      </div>
+    </div>
+
+    <!-- BLOCO DE COLABORAÇÃO NO AGENDAMENTO -->
+    <div class="collab-box">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.84rem; font-weight:700; color:var(--amber); margin:0;">
+        <input type="checkbox" id="avHasCollab" onchange="toggleCollabBox('av')" />
+        <span>🤝 Aula em Colaboração entre Professores</span>
+      </label>
+      <div id="avCollabFields" style="display:none; margin-top:10px;">
+        <div class="form-group" style="margin-bottom:8px;">
+          <label>Professor Colaborador</label>
+          <select id="avCollabTeacherId" onchange="checkAvAvailabilityWarning()"></select>
+        </div>
+        <div class="row-2">
+          <div class="form-group" style="margin:0;">
+            <label>Pagamento Colaborador</label>
+            <select id="avCollabPayType" onchange="updateCollabPreview('av')">
+              <option value="PERCENT">% da Aula Avulsa</option>
+              <option value="FIXED">Valor Fixo (R$)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>Percentual (%) ou Valor (R$)</label>
+            <input type="number" id="avCollabPayValue" step="0.01" value="50" oninput="updateCollabPreview('av')" />
+          </div>
+        </div>
+        <div id="avCollabCalcPreview" style="font-size:0.78rem; font-weight:700; color:var(--amber); margin-top:6px;"></div>
+      </div>
+    </div>
+
+    <div class="row-2">
+      <div class="form-group"><label>Data</label><input type="date" id="avDate" onchange="checkAvAvailabilityWarning()" /></div>
+      <div class="form-group"><label>Horário</label><input type="time" id="avTime" value="16:00" onchange="checkAvAvailabilityWarning()" /></div>
+    </div>
+    <div id="avAvailWarningBox" class="conflict-alert" style="display:none;"></div>
+    <button class="btn btn-primary btn-block" onclick="saveScheduledOrAdhocLesson()">Confirmar Agendamento</button>
+  </div>
+</div>
+
+<!-- MODAL: COBRANÇA PIX & WHATSAPP -->
+<div id="billingModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span>Cobrança Pix & WhatsApp</span>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('billingModal')">✕</button>
+    </div>
+    <input type="hidden" id="billStudentId" />
+    <div class="row-2">
+      <div class="form-group"><label>Valor a Cobrar (R$)</label><input type="number" id="billAmount" step="0.01" oninput="updatePixPreview()" /></div>
+      <div class="form-group"><label>Referência / Período</label><input type="text" id="billPeriod" oninput="updatePixPreview()" /></div>
+    </div>
+    <div class="pix-box">
+      <div style="font-weight:700; font-size:0.85rem; color:var(--primary);">QR Code Pix Offline (Padrão Banco Central)</div>
+      <canvas id="pixQrCanvas" width="160" height="160" style="margin:8px auto; display:block; background:#fff; padding:6px; border-radius:8px;"></canvas>
+      <button class="btn btn-tonal btn-sm" onclick="copyPixCode()">📋 Copiar Pix Copia e Cola</button>
+      <div id="pixPayloadText" class="pix-code"></div>
+    </div>
+    <div class="form-group">
+      <label>Mensagem Pronta para WhatsApp</label>
+      <textarea id="billMessagePreview" rows="4"></textarea>
+    </div>
+    <div class="btn-group">
+      <button class="btn btn-whatsapp" style="flex:1;" onclick="sendBillingWhatsApp()">📲 Enviar no WhatsApp</button>
+      <button class="btn btn-success" style="flex:1;" onclick="registerPaymentFromBilling()">✅ Dar Baixa (Pago)</button>
+    </div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
